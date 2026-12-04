@@ -1,37 +1,3 @@
-// old schema 
-// const mongoose = require("mongoose");
-
-// const expenseSchema = new mongoose.Schema(
-//   {
-//     description: {
-//       type: String,
-//       required: true
-//     },
-//     amount: {
-//       type: Number,
-//       required: true
-//     },
-//     group: {
-//       type: mongoose.Schema.Types.ObjectId,
-//       ref: "Group",
-//       required: true
-//     },
-//     paidBy: {
-//       type: mongoose.Schema.Types.ObjectId,
-//       ref: "User",
-//       required: true
-//     },
-//     splitBetween: [
-//       {
-//         type: mongoose.Schema.Types.ObjectId,
-//         ref: "User"
-//       }
-//     ]
-//   },
-//   { timestamps: true }
-// );
-
-// module.exports = mongoose.model("Expense", expenseSchema);
 
 const mongoose = require("mongoose");
 
@@ -39,11 +5,13 @@ const expenseSchema = new mongoose.Schema(
   {
     description: {
       type: String,
-      required: true
+      required: true,
+      trim: true
     },
     amount: {
       type: Number,
-      required: true
+      required: true,
+      min: 0.01
     },
     group: {
       type: mongoose.Schema.Types.ObjectId,
@@ -64,10 +32,18 @@ const expenseSchema = new mongoose.Schema(
       {
         user: {
           type: mongoose.Schema.Types.ObjectId,
-          ref: "User"
+          ref: "User",
+          required: true
         },
-        amount: Number,      // for exact split
-        percentage: Number   // for percentage split
+        amount: {
+          type: Number,
+          min: 0
+        },
+        percentage: {
+          type: Number,
+          min: 0,
+          max: 100
+        }
       }
     ]
   },
