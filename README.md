@@ -1,55 +1,96 @@
 # SplitSmart
 
-**SplitSmart** is a MERN-stack expense-splitting application that helps users manage shared expenses, track balances, and calculate settlements within groups.
+**A MERN-based expense-sharing application that makes managing shared expenses simple and transparent.**
+
+SplitSmart helps groups of friends, roommates, and other communities manage shared expenses, track outstanding balances, and record payments between members.
 
 ## Features
 
-- **User Authentication:** Register and log in securely using JWT authentication and password hashing.
-- **Group Management:** Create groups and add existing registered users using their email addresses.
-- **Expense Tracking:** Add expenses within groups and maintain an expense history.
-- **Flexible Expense Splitting:**
-  - Equal splits
-  - Exact amount splits
-  - Percentage-based splits
-- **Balance Calculation:** Automatically calculate how much each group member owes or is owed.
-- **Settlement Suggestions:** Generate payment suggestions to simplify settling outstanding balances.
+### 1. User Authentication
+- User registration and login.
+- Password hashing using bcrypt.
+- JWT-based authentication.
+- Protected API routes.
+
+### 2. Group Management
+- Create expense-sharing groups.
+- Add existing registered users to groups using their email addresses.
+- View groups you have created or joined.
+- Manage expenses within individual groups.
+
+### 3. Expense Management
+- Add expenses to a group.
+- Select who paid for an expense.
+- Split expenses among selected group members.
+- Supports three splitting methods:
+  - **Equal Split:** Divides the expense equally among selected members.
+  - **Exact Split:** Allows specifying the exact amount owed by each member.
+  - **Percentage Split:** Divides the expense according to custom percentages.
+- View the expense history of a group.
+
+### 4. Balance Calculation
+- Automatically calculates each member's net balance.
+- Accounts for both recorded expenses and settlements.
+- Identifies who owes money and who should receive money.
+- Generates suggested settlements to simplify repayments and minimize the number of transactions.
+
+### 5. Settlement Tracking
+- Record payments between group members.
+- Validate payments against outstanding balances.
+- Prevent payments between non-members or payments exceeding the outstanding amount.
+- View the payment history, including payer, recipient, amount, date, and recording user.
+- Automatically update group balances after a payment is recorded.
 
 ## Tech Stack
 
-**Frontend**
-
-- React.js
-- React Router
-- Axios
-- CSS
-
-**Backend**
-
-- Node.js
-- Express.js
-- MongoDB
-- Mongoose
-- JSON Web Tokens (JWT)
-- bcryptjs
+| Component | Technologies |
+|---|---|
+| Frontend | React.js, CSS |
+| Backend | Node.js, Express.js |
+| Database | MongoDB, Mongoose |
+| Authentication | JSON Web Tokens (JWT), bcrypt |
+| API Communication | Axios |
+| Development Tools | Git, GitHub, npm |
 
 ## Project Structure
 
 ```text
 SplitSmart/
-├── client/                 # React frontend
+│
+├── client/
 │   ├── public/
 │   └── src/
 │       ├── pages/
+│       │   ├── Dashboard.jsx
+│       │   └── GroupDetails.jsx
 │       ├── services/
+│       │   └── api.js
 │       ├── App.js
-│       └── App.css
+│       ├── App.css
+│       └── index.js
 │
-├── server/                 # Express backend
+├── server/
 │   ├── controllers/
+│   │   ├── authController.js
+│   │   ├── groupController.js
+│   │   ├── expenseController.js
+│   │   ├── balanceController.js
+│   │   └── settlementController.js
 │   ├── middleware/
 │   ├── models/
+│   │   ├── User.js
+│   │   ├── Group.js
+│   │   ├── Expense.js
+│   │   └── Settlement.js
 │   ├── routes/
-│   └── server.js
+│   │   ├── authRoutes.js
+│   │   ├── groupRoutes.js
+│   │   ├── userRoutes.js
+│   │   ├── expenseRoutes.js
+│   │   ├── balanceRoutes.js
+│   │   └── settlementRoutes.js
+│   ├── server.js
+│   └── package.json
 │
 └── README.md
 ```
@@ -58,18 +99,21 @@ SplitSmart/
 
 ### Prerequisites
 
-- Node.js and npm
-- MongoDB database (local or MongoDB Atlas)
+Make sure you have the following installed:
+
+- Node.js
+- npm
+- MongoDB Atlas account or a local MongoDB instance
 - Git
 
-### 1. Clone the repository
+### 1. Clone the Repository
 
 ```bash
 git clone https://github.com/PrtmBsl/SplitSmart.git
 cd SplitSmart
 ```
 
-### 2. Set up the backend
+### 2. Set Up the Backend
 
 ```bash
 cd server
@@ -90,54 +134,70 @@ Start the backend:
 npm run dev
 ```
 
-The backend runs on `http://localhost:5000` by default.
+The backend will run at:
 
-### 3. Set up the frontend
+```text
+http://localhost:5000
+```
+
+### 3. Set Up the Frontend
 
 Open another terminal:
 
 ```bash
 cd client
 npm install
-```
-
-Create a `.env` file inside the `client` directory:
-
-```env
-REACT_APP_API_URL=http://localhost:5000
-```
-
-Start the frontend:
-
-```bash
 npm start
 ```
 
-The frontend runs on `http://localhost:3000` by default.
+The React application will run at:
 
-## Current Development Status
+```text
+http://localhost:3000
+```
 
-| Feature                            | Status      |
-| ---------------------------------- | ----------- |
-| Authentication                     | Implemented |
-| Group creation                     | Implemented |
-| Adding members by email            | Implemented |
-| Expense creation                   | Implemented |
-| Equal, exact and percentage splits | Implemented |
-| Expense history                    | Implemented |
-| Balance calculation                | Implemented |
-| Settlement suggestions             | Implemented |
-| Recording actual payments          | Planned     |
-| Deployment                         | Planned     |
+## Application Workflow
+
+1. Register an account or log in.
+2. Create a group.
+3. Add other registered users using their email addresses.
+4. Open a group and record shared expenses.
+5. Choose the participants and splitting method for each expense.
+6. View the automatically calculated balances.
+7. Record repayments between members.
+8. Track payment history and updated balances.
+
+## API Overview
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| POST | `/api/auth/register` | Register a user |
+| POST | `/api/auth/login` | Log in |
+| GET | `/api/groups` | Fetch user's groups |
+| POST | `/api/groups/create` | Create a group |
+| GET | `/api/users/search` | Search for a registered user |
+| GET | `/api/users/me` | Get current user |
+| POST | `/api/expenses/create` | Create an expense |
+| GET | `/api/expenses/:groupId` | Fetch group expenses |
+| GET | `/api/balances/:groupId` | Calculate group balances |
+| POST | `/api/settlements/:groupId` | Record a payment |
+| GET | `/api/settlements/:groupId` | Fetch payment history |
+
+Protected endpoints require JWT authentication.
 
 ## Future Improvements
 
-- Record full and partial settlement payments.
-- Maintain settlement transaction history.
-- Automatically update outstanding balances after payments.
-- Improve UI responsiveness and user experience.
-- Deploy the application for public access.
+- Transaction-safe settlement recording and concurrency handling.
+- Deployment and production configuration.
+- Improved expense analytics and visualizations.
+- Enhanced user experience and responsive design.
 
-## License
+## Author
 
-This project is currently under development. License details will be added later.
+**Pratham**
+
+[GitHub – PrtmBsl](https://github.com/PrtmBsl)
+
+---
+
+*SplitSmart — Making shared expenses easier to manage.*
