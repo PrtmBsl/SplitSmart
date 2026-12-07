@@ -82,7 +82,9 @@ exports.getGroups = async (req, res) => {
     // Only return groups in which the logged-in user is a member
     const groups = await Group.find({
       members: req.user.id
-    }).sort({ createdAt: -1 });
+    })
+    .populate("members", "name email")
+    .sort({ createdAt: -1 });
 
     return res.status(200).json(groups);
 

@@ -1,29 +1,23 @@
 
 const mongoose = require("mongoose");
+
 const Expense = require("../models/Expense");
 const Group = require("../models/Group");
+const Settlement = require("../models/Settlement");
 
 exports.getGroupBalances = async (req, res) => {
   try {
     const { groupId } = req.params;
 
-    // 1. Validate group ID
     if (!mongoose.Types.ObjectId.isValid(groupId)) {
-      return res.status(400).json({
-        message: "Invalid group ID"
-      });
+      return res.status(400).json({ message: "Invalid group ID" });
     }
 
-    // 2. Check whether the group exists
     const group = await Group.findById(groupId);
-
     if (!group) {
-      return res.status(404).json({
-        message: "Group not found"
-      });
+      return res.status(404).json({ message: "Group not found" });
     }
 
-    // 3. Ensure the requesting user belongs to the group
     const isMember = group.members.some(
       (memberId) => memberId.toString() === req.user.id.toString()
     );
@@ -34,83 +28,78 @@ exports.getGroupBalances = async (req, res) => {
       });
     }
 
-    // 4. Fetch all group expenses
     const expenses = await Expense.find({ group: groupId })
       .populate("paidBy", "name email")
       .populate("splits.user", "name email");
 
-    // Store balances as integer paise to avoid floating-point errors
+    const previousSettlements = await Settlement.find({ group: groupId })
+      .populate("paidBy", "name email")
+      .populate("paidTo", "name email");
+
     const netBalances = {};
     const userMap = {};
 
+    const updateBalance = (user, amount) => {
+      if (!user) throw new Error("Missing user in financial record");
+
+      const userId = user._id.toString();
+
+      if (netBalances[userId] === undefined) {
+        netBalances[userId] = 0;
+      }
+
+      netBalances[userId] += amount;
+      userMap[userId] = user;
+    };
+
+    // Account for expenses
     expenses.forEach((expense) => {
-      if (!expense.paidBy) {
-        throw new Error("An expense has a missing payer");
-      }
+      updateBalance(
+        expense.paidBy,
+        Math.round(expense.amount * 100)
+      );
 
-      const payerId = expense.paidBy._id.toString();
-      const expenseCents = Math.round(expense.amount * 100);
-
-      userMap[payerId] = expense.paidBy;
-
-      if (!netBalances[payerId]) {
-        netBalances[payerId] = 0;
-      }
-
-      // The person who paid gets credited
-      netBalances[payerId] += expenseCents;
-
-      // Each participant gets debited their share
       (expense.splits || []).forEach((split) => {
-        if (!split.user) {
-          throw new Error("An expense has a split with a missing user");
-        }
-
-        const userId = split.user._id.toString();
-        const splitCents = Math.round(split.amount * 100);
-
-        userMap[userId] = split.user;
-
-        if (!netBalances[userId]) {
-          netBalances[userId] = 0;
-        }
-
-        netBalances[userId] -= splitCents;
+        updateBalance(
+          split.user,
+          -Math.round(split.amount * 100)
+        );
       });
     });
 
-    // 5. Convert balances into creditors and debtors
+    // Account for payments already made
+    previousSettlements.forEach((payment) => {
+      const amount = Math.round(payment.amount * 100);
+
+      // Payer's outstanding debt decreases
+      updateBalance(payment.paidBy, amount);
+
+      // Recipient's outstanding credit decreases
+      updateBalance(payment.paidTo, -amount);
+    });
+
     const creditors = [];
     const debtors = [];
-
     let totalNetBalance = 0;
 
     Object.keys(netBalances).forEach((userId) => {
       const cents = netBalances[userId];
-
       totalNetBalance += cents;
 
       if (cents > 0) {
-        creditors.push({
-          userId,
-          amount: cents
-        });
+        creditors.push({ userId, amount: cents });
       } else if (cents < 0) {
-        debtors.push({
-          userId,
-          amount: -cents
-        });
+        debtors.push({ userId, amount: -cents });
       }
     });
 
-    // All valid expense splits should balance to zero
     if (totalNetBalance !== 0) {
       return res.status(409).json({
-        message: "Expense split data is inconsistent. Unable to calculate settlements."
+        message: "Expense and payment data is inconsistent. Unable to calculate balances."
       });
     }
 
-    // 6. Generate settlement transactions
+    // Generate optimized settlement suggestions
     const settlements = [];
 
     let i = 0;
@@ -137,16 +126,10 @@ exports.getGroupBalances = async (req, res) => {
       debtors[i].amount -= settleCents;
       creditors[j].amount -= settleCents;
 
-      if (debtors[i].amount === 0) {
-        i++;
-      }
-
-      if (creditors[j].amount === 0) {
-        j++;
-      }
+      if (debtors[i].amount === 0) i++;
+      if (creditors[j].amount === 0) j++;
     }
 
-    // 7. Convert net balances from paise back to rupees
     const formattedBalances = {};
 
     Object.keys(netBalances).forEach((userId) => {

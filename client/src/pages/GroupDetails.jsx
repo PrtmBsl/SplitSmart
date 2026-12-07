@@ -12,6 +12,12 @@ function GroupDetails() {
   const [expenses, setExpenses] = useState([]);
   const [balances, setBalances] = useState(null);
 
+const [settlements, setSettlements] = useState([]);
+const [paymentPaidBy, setPaymentPaidBy] = useState("");
+const [paymentPaidTo, setPaymentPaidTo] = useState("");
+const [paymentAmount, setPaymentAmount] = useState("");
+const [recordingPayment, setRecordingPayment] = useState(false);
+
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState("");
@@ -35,11 +41,13 @@ function GroupDetails() {
         balancesRes,
         groupsRes,
         userRes,
+        settlementsRes,
       ] = await Promise.all([
         api.get(`/api/expenses/${groupId}`),
         api.get(`/api/balances/${groupId}`),
         api.get("/api/groups"),
         api.get("/api/users/me"),
+        api.get(`/api/settlements/${groupId}`),
       ]);
 
       const currentGroup = groupsRes.data.find(
@@ -54,6 +62,7 @@ function GroupDetails() {
       setCurrentUserId(userRes.data.userId);
       setExpenses(expensesRes.data);
       setBalances(balancesRes.data);
+      setSettlements(settlementsRes.data);
 
       const memberIds = currentGroup.members.map((member) =>
         typeof member === "string" ? member : member._id
@@ -252,6 +261,60 @@ function GroupDetails() {
       setCreating(false);
     }
   };
+
+  // Record a payment between group members
+const handleRecordPayment = async (e) => {
+  e.preventDefault();
+
+  setError("");
+  setSuccess("");
+
+  const numericAmount = Number(paymentAmount);
+
+  if (!paymentPaidBy || !paymentPaidTo) {
+    setError("Please select both the payer and recipient.");
+    return;
+  }
+
+  if (paymentPaidBy === paymentPaidTo) {
+    setError("Payer and recipient must be different.");
+    return;
+  }
+
+  if (
+    !Number.isFinite(numericAmount) ||
+    numericAmount <= 0 ||
+    Math.abs(numericAmount * 100 - Math.round(numericAmount * 100)) > 0.000001
+  ) {
+    setError("Enter a valid positive amount with at most two decimal places.");
+    return;
+  }
+
+  try {
+    setRecordingPayment(true);
+
+    await api.post(`/api/settlements/${groupId}`, {
+      paidBy: paymentPaidBy,
+      paidTo: paymentPaidTo,
+      amount: numericAmount,
+    });
+
+    setPaymentAmount("");
+    setPaymentPaidBy("");
+    setPaymentPaidTo("");
+
+    await fetchGroupDetails();
+
+    setSuccess("Payment recorded successfully!");
+  } catch (err) {
+    setError(
+      err.response?.data?.message ||
+      "Unable to record payment. Please try again."
+    );
+  } finally {
+    setRecordingPayment(false);
+  }
+};
 
   if (loading) {
     return (
@@ -452,6 +515,110 @@ function GroupDetails() {
               {creating ? "Adding Expense..." : "Add Expense"}
             </button>
           </form>
+        </section>
+        
+        
+        {/* RECORD PAYMENT */}
+        <section className="dashboard-section">
+          <h2>Record Payment</h2>
+
+          <form className="payment-form" onSubmit={handleRecordPayment}>
+            <div className="form-group">
+              <label>Paid by</label>
+              <select
+                value={paymentPaidBy}
+                onChange={(e) => setPaymentPaidBy(e.target.value)}
+                required
+              >
+                <option value="">Select payer</option>
+                {group.members.map((member) => (
+                  <option key={member._id} value={member._id}>
+                    {member._id === currentUserId ? "You" : member.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="form-group">
+              <label>Paid to</label>
+              <select
+                value={paymentPaidTo}
+                onChange={(e) => setPaymentPaidTo(e.target.value)}
+                required
+              >
+                <option value="">Select recipient</option>
+                {group.members.map((member) => (
+                  <option key={member._id} value={member._id}>
+                    {member._id === currentUserId ? "You" : member.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="form-group">
+              <label>Amount (₹)</label>
+              <input
+                type="number"
+                min="0.01"
+                step="0.01"
+                value={paymentAmount}
+                onChange={(e) => setPaymentAmount(e.target.value)}
+                placeholder="Enter amount"
+                required
+              />
+            </div>
+
+            <button type="submit" disabled={recordingPayment}>
+              {recordingPayment ? "Recording Payment..." : "Record Payment"}
+            </button>
+          </form>
+        </section>
+
+        {/* PAYMENT HISTORY */}
+        <section className="dashboard-section">
+          <div className="section-heading">
+            <h2>Payment History</h2>
+            <span>{settlements.length} payments</span>
+          </div>
+
+          {settlements.length === 0 ? (
+            <p className="empty-state">
+              No payments have been recorded yet.
+            </p>
+          ) : (
+            <div className="groups-list">
+              {settlements.map((payment) => (
+                <div className="payment-history-card" key={payment._id}>
+                  <div className="payment-history-details">
+                    <h3>
+                      {payment.paidBy?._id === currentUserId
+                        ? "You"
+                        : payment.paidBy?.name || "Unknown"}{" "}
+                      paid{" "}
+                      {payment.paidTo?._id === currentUserId
+                        ? "You"
+                        : payment.paidTo?.name || "Unknown"}
+                    </h3>
+
+                    <p className="group-date">
+                      {formatDate(payment.createdAt)}
+                    </p>
+
+                    <p>
+                      Recorded by:{" "}
+                      {payment.recordedBy?._id === currentUserId
+                        ? "You"
+                        : payment.recordedBy?.name || "Unknown"}
+                    </p>
+                  </div>
+
+                  <strong className="payment-history-amount">
+                    {formatAmount(payment.amount)}
+                  </strong>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
 
         {/* EXPENSE HISTORY */}

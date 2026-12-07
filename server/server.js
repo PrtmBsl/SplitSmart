@@ -41,6 +41,7 @@ app.use("/api/groups", require("./routes/groupRoutes"));
 app.use("/api/users", require("./routes/userRoutes"));
 app.use("/api/expenses", require("./routes/expenseRoutes"));
 app.use("/api/balances", require("./routes/balanceRoutes"));
+app.use("/api/settlements", require("./routes/settlementRoutes"));
 
 // Error handling
 app.use((err, req, res, next) => {
